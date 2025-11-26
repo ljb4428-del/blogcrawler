@@ -26,13 +26,36 @@ function App() {
     setLogs([]);
 
     try {
-      const response = await fetch('http://localhost:3000/api/crawl', {
+      // 먼저 서버 연결 확인
+      const healthController = new AbortController();
+      const healthTimeout = setTimeout(() => healthController.abort(), 3000);
+      
+      // 크롤링 요청 (5분 타임아웃)
+      const crawlController = new AbortController();
+      const crawlTimeout = setTimeout(() => crawlController.abort(), 300000);
+      
+      // Vite proxy를 통해 API 호출 (상대 경로 사용)
+      const response = await fetch('/api/crawl', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ url: blogUrl }),
+        signal: crawlController.signal,
       });
+      
+      clearTimeout(crawlTimeout);
+
+      if (!response.ok) {
+        let errorMessage = `HTTP ${response.status}: `;
+        try {
+          const errorData = await response.json();
+          errorMessage += errorData.error || response.statusText || '크롤링 실패';
+        } catch {
+          errorMessage += response.statusText || '크롤링 실패';
+        }
+        throw new Error(errorMessage);
+      }
 
       const data = await response.json();
 
@@ -41,21 +64,38 @@ function App() {
         setLogs(data.logs);
       }
 
-      if (!response.ok) {
-        setError(data.error || '크롤링 실패');
-        return;
-      }
-
       console.log(`[프론트엔드] API로부터 받은 글 수: ${data.posts?.length || 0}개`);
       console.log(`[프론트엔드] 받은 데이터:`, data);
       
       const receivedPosts = data.posts || [];
       console.log(`[프론트엔드] 설정할 글 수: ${receivedPosts.length}개`);
       
+      if (receivedPosts.length === 0) {
+        setError('수집된 글이 없습니다. 블로그 URL을 확인해주세요.');
+        return;
+      }
+      
       setPosts(receivedPosts);
     } catch (err) {
-      setError(err.message || '크롤링 중 오류가 발생했습니다.');
+      let errorMessage = '크롤링 중 오류가 발생했습니다.';
+      
+      if (err.name === 'AbortError') {
+        errorMessage = '요청 시간이 초과되었습니다. 네트워크 연결을 확인하거나 잠시 후 다시 시도해주세요.';
+      } else if (err.name === 'TypeError' && (err.message.includes('fetch') || err.message.includes('Failed'))) {
+        errorMessage = '백엔드 서버에 연결할 수 없습니다. 서버가 실행 중인지 확인해주세요. (포트 3000)';
+      } else {
+        errorMessage = err.message || errorMessage;
+      }
+      
+      setError(errorMessage);
       console.error('크롤링 오류:', err);
+      
+      // 에러 로그 추가
+      addLog('error', errorMessage, {
+        name: err.name,
+        message: err.message,
+        stack: err.stack,
+      });
     } finally {
       setLoading(false);
     }

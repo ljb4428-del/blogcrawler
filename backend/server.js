@@ -295,6 +295,19 @@ app.post('/api/posts/summary', async (req, res) => {
   }
 });
 
-app.listen(3000, () => {
-  console.log('🚀 Express Gemini 요약 서버가 3000번 포트에서 실행중입니다!');
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`🚀 Express 서버가 ${PORT}번 포트에서 실행중입니다!`);
+  console.log(`✅ Health check: http://localhost:${PORT}/api/health`);
+  
+  if (!GEMINI_API_KEY || GEMINI_API_KEY === 'your_gemini_api_key_here') {
+    console.warn('⚠️  요약 기능을 사용하려면 GEMINI_API_KEY를 설정하세요.');
+    console.warn('   .env 파일에 GEMINI_API_KEY=your_api_key 형식으로 추가해주세요.');
+  }
 });

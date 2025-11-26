@@ -52,16 +52,17 @@ function PostModal({ post, onClose, onAddLog }) {
         
         // 로그: 요청 상세 정보
         if (onAddLog) {
-          onAddLog('log', `[API 요청] POST http://localhost:3000/api/posts/content`, {
+          onAddLog('log', `[API 요청] POST /api/posts/content`, {
             requestId,
             method: 'POST',
-            url: 'http://localhost:3000/api/posts/content',
+            url: '/api/posts/content',
             headers: { 'Content-Type': 'application/json' },
             body: requestBody,
           });
         }
 
-        const res = await fetch('http://localhost:3000/api/posts/content', {
+        // Vite proxy를 통해 API 호출 (상대 경로 사용)
+        const res = await fetch('/api/posts/content', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(requestBody),
@@ -172,7 +173,8 @@ function PostModal({ post, onClose, onAddLog }) {
       try {
         setLoadingSummary(true);
         
-        const res = await fetch('http://localhost:3000/api/posts/summary', {
+        // Vite proxy를 통해 API 호출 (상대 경로 사용)
+        const res = await fetch('/api/posts/summary', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: post.link }),
